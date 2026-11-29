@@ -119,6 +119,7 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
     m_timeSliceExpired = false;
     m_insideInterrupt = false;
     m_pendingEeTimerInterrupts = 0u;
+    m_unbatchedTimerCycles = 0u;
     m_eeCycle = 0u;
     m_countOffset = 0u;
     m_sliceEndCycle = kDefaultTimeSliceCycles;
@@ -445,8 +446,22 @@ void EeScheduler::accountCycles(uint32_t cycles) noexcept
 {
     const uint64_t elapsed = std::max<uint64_t>(1u, cycles);
     m_eeCycle += elapsed;
-    m_pendingEeTimerInterrupts |= m_runtime.memory().advanceEeTimers(elapsed);
-    m_runtime.advanceIopEeCycles(elapsed);
+#ifdef __PS4__
+    // The PS4's CPU: the EE timers and the IOP are moved on a batch of
+    // kTimerBatchCycles at a time, not at every block's few cycles, which
+    // took a third of the game thread (an interrupt is at most 3.5 us late).
+    m_unbatchedTimerCycles += elapsed;
+    if (m_unbatchedTimerCycles < kTimerBatchCycles)
+    {
+        return;
+    }
+    const uint64_t batch = m_unbatchedTimerCycles;
+    m_unbatchedTimerCycles = 0u;
+#else
+    const uint64_t batch = elapsed;
+#endif
+    m_pendingEeTimerInterrupts |= m_runtime.memory().advanceEeTimers(batch);
+    m_runtime.advanceIopEeCycles(batch);
     if (m_pendingEeTimerInterrupts != 0u)
     {
         m_checkpointPending.store(true, std::memory_order_release);

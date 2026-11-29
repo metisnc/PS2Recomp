@@ -495,6 +495,10 @@ private:
     bool m_timeSliceExpired = false;
     bool m_insideInterrupt = false;
     uint32_t m_pendingEeTimerInterrupts = 0;
+    // EE cycles not yet given to the EE timers and the IOP (accountCycles,
+    // the PS4's batching).
+    uint64_t m_unbatchedTimerCycles = 0;
+    static constexpr uint64_t kTimerBatchCycles = 1024u;
     uint64_t m_eeCycle = 0;
     uint32_t m_countOffset = 0;
     uint32_t m_noYieldDepth = 0;

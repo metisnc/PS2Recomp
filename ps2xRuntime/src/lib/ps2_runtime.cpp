@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cstdlib>
 #include "ps2_runtime.h"
 #include "ps2_log.h"
 #include "ps2_stubs.h"
@@ -720,12 +722,18 @@ bool PS2Runtime::initialize(const char *title)
 {
     try
     {
+#ifdef __PS5__ // the PS5 build's boot.log (GH Classic's main.cpp names it)
+        if (std::FILE *t = std::fopen(std::getenv("GHC_TRACE_FILE") ? std::getenv("GHC_TRACE_FILE") : "/dev/null", "a")) { std::fputs("runtime: memory\n", t); std::fclose(t); }
+#endif
         if (!m_memory.initialize())
         {
             std::cerr << "Failed to initialize PS2 memory" << std::endl;
             return false;
         }
 
+#ifdef __PS5__ // the PS5 build's boot.log (GH Classic's main.cpp names it)
+        if (std::FILE *t = std::fopen(std::getenv("GHC_TRACE_FILE") ? std::getenv("GHC_TRACE_FILE") : "/dev/null", "a")) { std::fputs("runtime: subsystems\n", t); std::fclose(t); }
+#endif
         if (!syncCoreSubsystems())
         {
             std::cerr << "Failed to bind runtime core subsystems" << std::endl;
@@ -733,6 +741,9 @@ bool PS2Runtime::initialize(const char *title)
         }
         if (m_hostFrontend)
         {
+#ifdef __PS5__ // the PS5 build's boot.log (GH Classic's main.cpp names it)
+        if (std::FILE *t = std::fopen(std::getenv("GHC_TRACE_FILE") ? std::getenv("GHC_TRACE_FILE") : "/dev/null", "a")) { std::fputs("runtime: frontend\n", t); std::fclose(t); }
+#endif
             return m_hostFrontend->initialize(*this, title);
         }
 #if defined(PLATFORM_VITA)

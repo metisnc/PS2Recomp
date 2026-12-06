@@ -1,3 +1,4 @@
+#include <memory>
 #include "runtime/gs/gs_cpu_backend.h"
 #include "runtime/gs/ps2_gs_common.h"
 #include "runtime/gs/ps2_gs_psmct16.h"
@@ -1852,7 +1853,16 @@ PresentationFrame GSCpuBackend::Present(const GSPresentationRequest &request)
     if (snapshot.empty())
         return {};
 
+#if defined(__PS5__)
+    // The PS5's emulated TLS aligns to 32 bytes at most: the backend, which wants
+    // 64, lives on the heap.
+    thread_local std::unique_ptr<GSCpuBackend> snapshotOwner;
+    if (!snapshotOwner)
+        snapshotOwner = std::make_unique<GSCpuBackend>();
+    GSCpuBackend &snapshotBackend = *snapshotOwner;
+#else
     thread_local GSCpuBackend snapshotBackend;
+#endif
     snapshotBackend.Initialize(snapshot.data(), static_cast<uint32_t>(snapshot.size()));
     return snapshotBackend.PresentFromLocalMemory(request);
 }
